@@ -4,6 +4,7 @@ import { AuthProvider } from '@/contexts/AuthContext';
 import { CartProvider } from '@/contexts/CartContext';
 import { WebSocketProvider } from '@/contexts/WebSocketContext';
 import { ToastProvider } from '@/contexts/ToastContext';
+import { RouteSeoAndAnalytics } from '@/lib/seo';
 
 // Customer Pages
 import { TableLandingPage } from '@/pages/TableLandingPage';
@@ -28,6 +29,7 @@ import { AdminUsersPage } from '@/pages/admin/AdminUsersPage';
 export const App: React.FC = () => {
   return (
     <BrowserRouter>
+      <RouteSeoAndAnalytics />
       <AuthProvider>
         <WebSocketProvider>
           <CartProvider>

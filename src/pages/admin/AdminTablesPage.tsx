@@ -235,7 +235,7 @@ export const AdminTablesPage: React.FC = () => {
         // Footer: Địa chỉ
         ctx.fillStyle = '#94a3b8';
         ctx.font = '22px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-        ctx.fillText('KĐT Mới Thành Công - KM - HP', canvas.width / 2, 1040);
+        ctx.fillText('Khu đô thị Mới Thành Công, Kinh Môn, Hải Phòng', canvas.width / 2, 1040);
 
         // Tải xuống file PNG
         const a = document.createElement('a');
@@ -432,7 +432,7 @@ export const AdminTablesPage: React.FC = () => {
             return (
               <div
                 key={table.id}
-                className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between"
+                className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between"
               >
                 {/* Top Section */}
                 <div className="flex items-start justify-between gap-3">

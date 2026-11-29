@@ -115,7 +115,7 @@ export const TableLandingPage: React.FC = () => {
   const { items, addItem, updateQuantity, removeItem, clearCart, totalCount, totalPrice, toOrderItems } =
     useCart();
   const { subscribe, sendMessage, playOrderNotificationSound } = useWebSocket();
-  const { showToast, showAlertModal } = useToast();
+  const { showToast, showAlertModal, showConfirmModal } = useToast();
 
   const categoryRefs = useRef<Record<number, HTMLElement | null>>({});
   const headerRef = useRef<HTMLElement | null>(null);
@@ -358,7 +358,7 @@ export const TableLandingPage: React.FC = () => {
       }
 
       setLastCreatedOrder(res.data);
-      playOrderNotificationSound();
+      playOrderNotificationSound({ withVoice: false, force: true });
       clearCart();
       setIsDrawerOpen(false);
       setCustomerName('');
@@ -449,21 +449,39 @@ export const TableLandingPage: React.FC = () => {
     : '';
 
   // Handle "Gọi nhân viên" (Call Staff)
-  const handleCallStaff = () => {
+  const executeCallStaff = () => {
     if (!landing?.table) return;
     setIsCallingStaff(true);
-    sendMessage({
+    const sent = sendMessage({
       action: 'CALL_STAFF',
       tableName: landing.table.location_name,
       zone: landing.table.zone,
       tableId: landing.table.id,
       message: `${tableDisplayName} đang gọi nhân viên!`,
     });
+    if (sent) {
+      showToast('Đã gửi yêu cầu hỗ trợ tới quầy, nhân viên sẽ ra ngay!', 'success', 'Đã gọi nhân viên');
+    } else {
+      showToast('Kết nối đang tạm gián đoạn, vui lòng thử lại giúp quán nhé!', 'warning');
+    }
     setCallStaffSuccess(true);
     setTimeout(() => {
       setIsCallingStaff(false);
       setCallStaffSuccess(false);
     }, 4000);
+  };
+
+  const handleCallStaff = () => {
+    if (!landing?.table || isCallingStaff) return;
+    showConfirmModal({
+      title: 'Gọi nhân viên hỗ trợ',
+      message: `Bạn có muốn gọi nhân viên hỗ trợ tại ${tableDisplayName} không?`,
+      description: 'Nhân viên phục vụ sẽ nhận được thông báo và ra bàn hỗ trợ bạn ngay.',
+      type: 'warning',
+      confirmText: 'Gọi nhân viên',
+      cancelText: 'Hủy',
+      onConfirm: executeCallStaff,
+    });
   };
 
   // Get item quantity in cart
@@ -521,13 +539,16 @@ export const TableLandingPage: React.FC = () => {
               onClick={handleCallStaff}
               disabled={isCallingStaff}
               title="Nhấn để gọi nhân viên hỗ trợ tại bàn"
-              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-all ${
+              className={`flex items-center space-x-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold border transition-all shrink-0 ${
                 callStaffSuccess
                   ? 'bg-amber-100 text-amber-900 border-amber-300'
                   : 'bg-amber-50 text-amber-800 border-amber-200/90 hover:bg-amber-100 active:scale-95'
               }`}
             >
               <Bell className={`w-3.5 h-3.5 ${isCallingStaff ? 'animate-spin' : ''}`} />
+              <span className="sm:hidden">
+                {callStaffSuccess ? 'Đã gọi' : 'Gọi NV'}
+              </span>
               <span className="hidden sm:inline">
                 {callStaffSuccess ? 'Đã gọi nhân viên' : 'Gọi nhân viên'}
               </span>

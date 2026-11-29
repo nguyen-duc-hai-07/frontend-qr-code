@@ -4,12 +4,17 @@ import { useAuth } from './AuthContext';
 
 type MessageHandler = (payload: WebSocketPayload) => void;
 
+interface NotificationSoundOptions {
+  withVoice?: boolean;
+  force?: boolean;
+}
+
 interface WebSocketContextType {
   isConnected: boolean;
   onlineCount: number;
   subscribe: (handler: MessageHandler) => () => void;
   sendMessage: (data: unknown) => boolean;
-  playOrderNotificationSound: () => void;
+  playOrderNotificationSound: (options?: NotificationSoundOptions) => void;
 }
 
 const WebSocketContext = createContext<WebSocketContextType | undefined>(undefined);
@@ -22,64 +27,140 @@ export const WebSocketProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const handlersRef = useRef<Set<MessageHandler>>(new Set());
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const voiceBufferRef = useRef<AudioBuffer | null>(null);
+  const voiceLoadingRef = useRef<Promise<AudioBuffer | null> | null>(null);
+  const lastSoundAtRef = useRef<number>(0);
 
-  const playOrderNotificationSound = useCallback(() => {
-    try {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtx) return;
+  const loadVoiceBuffer = useCallback(async (audioCtx: AudioContext): Promise<AudioBuffer | null> => {
+    if (voiceBufferRef.current) return voiceBufferRef.current;
+    if (voiceLoadingRef.current) return voiceLoadingRef.current;
 
-      if (!audioCtxRef.current) {
-        audioCtxRef.current = new AudioCtx();
+    voiceLoadingRef.current = (async () => {
+      try {
+        const res = await fetch('/sounds/co-khach.mp3');
+        const contentType = res.headers.get('content-type') || '';
+        if (!res.ok || contentType.includes('text/html')) {
+          return null;
+        }
+        const arrayBuffer = await res.arrayBuffer();
+        const decoded = await audioCtx.decodeAudioData(arrayBuffer);
+        voiceBufferRef.current = decoded;
+        return decoded;
+      } catch {
+        return null;
+      } finally {
+        voiceLoadingRef.current = null;
       }
-      const audioCtx = audioCtxRef.current;
+    })();
 
-      const triggerTone = () => {
-        const now = audioCtx.currentTime;
-        // Ting 1: High note
-        const osc1 = audioCtx.createOscillator();
-        const gain1 = audioCtx.createGain();
-        osc1.type = 'sine';
-        osc1.frequency.setValueAtTime(587.33, now); // D5
-        gain1.gain.setValueAtTime(0.3, now);
-        gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
-        osc1.connect(gain1);
-        gain1.connect(audioCtx.destination);
-        osc1.start(now);
-        osc1.stop(now + 0.5);
-
-        // Ting 2: Higher note
-        const osc2 = audioCtx.createOscillator();
-        const gain2 = audioCtx.createGain();
-        osc2.type = 'sine';
-        osc2.frequency.setValueAtTime(880, now + 0.15); // A5
-        gain2.gain.setValueAtTime(0.4, now + 0.15);
-        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
-        osc2.connect(gain2);
-        gain2.connect(audioCtx.destination);
-        osc2.start(now + 0.15);
-        osc2.stop(now + 0.8);
-      };
-
-      if (audioCtx.state === 'suspended') {
-        void audioCtx.resume().then(triggerTone);
-      } else {
-        triggerTone();
-      }
-    } catch {
-      // Bỏ qua nếu trình duyệt chặn phát âm thanh
-    }
+    return voiceLoadingRef.current;
   }, []);
+
+  const playOrderNotificationSound = useCallback(
+    (options?: NotificationSoundOptions) => {
+      const nowMs = Date.now();
+      // Tránh kêu đúp khi AdminLayout và AdminKitchenPage cùng bắt sự kiện NEW_ORDER
+      if (!options?.force && nowMs - lastSoundAtRef.current < 1000) {
+        return;
+      }
+      lastSoundAtRef.current = nowMs;
+
+      const withVoice = options?.withVoice !== false;
+
+      try {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (!AudioCtx) return;
+
+        if (!audioCtxRef.current) {
+          audioCtxRef.current = new AudioCtx();
+        }
+        const audioCtx = audioCtxRef.current;
+
+        const triggerBellHit = (
+          audioCtx: AudioContext,
+          startTime: number,
+          freq: number,
+          duration: number,
+          volume: number
+        ) => {
+          // Kết hợp các họa âm (partials) & lệch pha nhẹ để tạo tiếng chuông ngân vang tự nhiên thay vì tiếng bíp đơn điệu
+          const partials: Array<{ ratio: number; amp: number; decay: number; type: OscillatorType }> = [
+            { ratio: 1.0, amp: 0.34, decay: duration, type: 'sine' },
+            { ratio: 1.003, amp: 0.16, decay: duration * 0.92, type: 'sine' },
+            { ratio: 2.0, amp: 0.18, decay: duration * 0.55, type: 'sine' },
+            { ratio: 3.01, amp: 0.08, decay: duration * 0.28, type: 'sine' },
+            { ratio: 4.18, amp: 0.035, decay: duration * 0.1, type: 'triangle' },
+          ];
+
+          partials.forEach(({ ratio, amp, decay, type }) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq * ratio, startTime);
+
+            const peak = Math.max(0.002, amp * volume);
+            gain.gain.setValueAtTime(0.0001, startTime);
+            gain.gain.linearRampToValueAtTime(peak, startTime + 0.005);
+            gain.gain.exponentialRampToValueAtTime(0.0001, startTime + decay);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(startTime);
+            osc.stop(startTime + decay + 0.02);
+          });
+        };
+
+        const triggerToneAndVoice = () => {
+          const now = audioCtx.currentTime;
+          // Ting 1 (G5) -> Ting 2 (C6) ngân vang rõ và ấm
+          triggerBellHit(audioCtx, now, 783.99, 1.05, 0.82);
+          triggerBellHit(audioCtx, now + 0.19, 1046.5, 1.45, 0.92);
+
+          if (withVoice) {
+            void loadVoiceBuffer(audioCtx).then((buffer) => {
+              if (!buffer) return;
+              const source = audioCtx.createBufferSource();
+              source.buffer = buffer;
+              source.connect(audioCtx.destination);
+              const startAt = Math.max(audioCtx.currentTime, now + 0.55);
+              source.start(startAt);
+            });
+          }
+        };
+
+        if (audioCtx.state === 'suspended') {
+          void audioCtx.resume().then(triggerToneAndVoice);
+        } else {
+          triggerToneAndVoice();
+        }
+      } catch {
+        // Bỏ qua nếu trình duyệt chặn phát âm thanh
+      }
+    },
+    [loadVoiceBuffer]
+  );
 
   useEffect(() => {
     const unlockAudio = () => {
       try {
-        if (audioCtxRef.current?.state === 'suspended') {
-          void audioCtxRef.current.resume();
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (!AudioCtx) return;
+
+        if (!audioCtxRef.current) {
+          audioCtxRef.current = new AudioCtx();
         }
+        const audioCtx = audioCtxRef.current;
+        if (audioCtx.state === 'suspended') {
+          void audioCtx.resume();
+        }
+        // Tải trước file giọng nói vào AudioBuffer sau lần chạm đầu tiên
+        void loadVoiceBuffer(audioCtx);
       } catch {
-        // Bỏ qua lỗi resume
+        // Bỏ qua lỗi unlock audio
       }
     };
     window.addEventListener('pointerdown', unlockAudio, { passive: true });
@@ -88,7 +169,7 @@ export const WebSocketProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       window.removeEventListener('pointerdown', unlockAudio);
       window.removeEventListener('keydown', unlockAudio);
     };
-  }, []);
+  }, [loadVoiceBuffer]);
 
   const connect = useCallback(() => {
     if (socketRef.current?.readyState === WebSocket.OPEN) return;

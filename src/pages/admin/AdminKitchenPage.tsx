@@ -286,7 +286,7 @@ export const AdminKitchenPage: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
-              onClick={playOrderNotificationSound}
+              onClick={() => playOrderNotificationSound({ force: true })}
             >
               <Volume2 className="w-3.5 h-3.5 text-blue-600" />
               <span>Thử chuông</span>

@@ -263,7 +263,7 @@ export const AdminTableMapPage: React.FC = () => {
         </head>
         <body>
           <h2>HOÀNG AN COFFEE & BILLIARD</h2>
-          <div class="info">Hotline: 0986 013 093 • KĐT Mới Thành Công - KM - HP</div>
+          <div class="info">Hotline: 0986 013 093 • Khu đô thị Mới Thành Công, Kinh Môn, Hải Phòng</div>
           <div style="font-weight: bold; font-size: 14px; margin-bottom: 5px;">PHIẾU TẠM TÍNH: ${item.table.location_name}</div>
           <div style="font-size: 11px; color: #64748b;">Thời gian in: ${new Date().toLocaleString('vi-VN')}</div>
           <table>

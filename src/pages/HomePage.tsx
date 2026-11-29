@@ -309,7 +309,7 @@ export const HomePage: React.FC = () => {
             Thực Đơn Hoàng An Coffee & Billiard
           </h1>
           <p className="text-stone-500 text-xs sm:text-sm max-w-lg mx-auto flex items-center justify-center flex-wrap gap-x-3 gap-y-1">
-            <span>📍 KĐT Mới Thành Công - KM - HP</span>
+            <span>📍 Khu đô thị Mới Thành Công, Kinh Môn, Hải Phòng</span>
             <span>•</span>
             <span>📞 Hotline: <a href="tel:0986013093" className="font-bold text-amber-800 hover:underline">0986 013 093</a></span>
           </p>

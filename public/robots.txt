@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /my-orders
+Disallow: /track/
+Disallow: /api/
+
+Sitemap: https://hoangancoffee.vn/sitemap.xml

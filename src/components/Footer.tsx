@@ -38,7 +38,7 @@ export const Footer: React.FC<FooterProps> = ({ className = '' }) => {
             <ul className="mt-4 space-y-3 text-xs sm:text-sm text-stone-600">
               <li className="flex items-start gap-2.5">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-amber-700/70" />
-                <span>KĐT Mới Thành Công - KM - HP</span>
+                <span>Khu đô thị Mới Thành Công, Kinh Môn, Hải Phòng</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700/70" />
