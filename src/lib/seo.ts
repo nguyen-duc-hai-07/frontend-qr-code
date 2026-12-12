@@ -20,7 +20,7 @@ interface RouteSeoMeta {
 function getRouteMeta(pathname: string): RouteSeoMeta {
   if (pathname === '/') {
     return {
-      title: 'Hoàng An Coffee & Billiard - Menu Gọi Món & Đặt Ship | Kinh Môn, Hải Phòng',
+      title: 'Hoàng An Coffee & Billiard - Cafe, Bida & Quán Net | Kinh Môn, Hải Phòng',
       robots: 'index, follow',
       canonicalPath: '/',
     };
